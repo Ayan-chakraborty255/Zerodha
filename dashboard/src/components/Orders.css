@@ -1,0 +1,66 @@
+/* Orders.css */
+
+.orders {
+  /* This container helps set the context for the table */
+  padding: 20px;
+  background-color: #ffffff; /* Light background */
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+.orders h2 {
+    /* Style for the heading, if you use the <h2> 'Your Orders' from the provided component */
+    font-size: 24px;
+    font-weight: 400; /* Lighter font weight for a clean look */
+    color: #333333;
+    margin-bottom: 20px;
+}
+
+.orders table {
+  width: 100%;
+  border-collapse: collapse; /* Removes space between borders */
+  font-size: 14px;
+  color: #333333;
+}
+
+.orders thead tr {
+  /* The header row gets a border underneath */
+  border-bottom: 1px solid #e0e0e0;
+}
+
+.orders th {
+  text-align: left; /* Left align header text */
+  padding: 12px 10px;
+  font-weight: 500; /* Slightly heavier than body text */
+  color: #666666; /* Slightly muted color for headers */
+  border-bottom: 1px solid #e0e0e0; /* Matches the line below the table header in the screenshot */
+}
+
+.orders tbody tr {
+  border-bottom: none; /* No lines between rows */
+}
+
+.orders td {
+  text-align: left; /* Left align body text */
+  padding: 12px 10px;
+  /* Use a consistent, slightly light text color for data */
+  color: #333333; 
+}
+
+/* Specific styling for the data cells to replicate the screenshot look */
+/* You may need to adjust the column widths depending on your layout */
+.orders td:nth-child(2), /* Qty */
+.orders td:nth-child(3), /* Price */
+.orders td:nth-child(4) { /* Mode */
+    /* Center or right align these numerical/mode columns if preferred, but left aligned is common in many apps */
+    text-align: left; 
+}
+
+/* Optional: To mimic the light-gray line that separates the header in the screenshot */
+.orders table {
+    border-top: 1px solid #e0e0e0;
+}
+
+/* If you need to make the first column (Name) stand out less, you can target it */
+.orders td:first-child {
+    font-weight: 400;
+}

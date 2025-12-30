@@ -1,0 +1,21 @@
+.equity-card {
+  width: 320px;
+  padding: 30px 20px;
+  border: 1px solid #e6e6e6;
+  border-radius: 6px;
+  background: #fff;
+  margin-top: 20px;
+}
+
+.equity-amount {
+  font-size: 42px;
+  font-weight: 500;
+  color: #333;
+  margin: 0;
+}
+
+.equity-label {
+  margin-top: 8px;
+  font-size: 14px;
+  color: #8a8a8a;
+}

@@ -1,12 +1,19 @@
 package com.example.demo.repository;
 
 import java.util.List;
+import java.util.Optional;
 
-import org.springframework.data.mongodb.repository.MongoRepository;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
 
 import com.example.demo.model.Holding;
+import com.example.demo.model.User;
+
+@Repository
+public interface HoldingsRepository extends JpaRepository<Holding, Long> {
 
 
-public interface HoldingsRepository extends MongoRepository<Holding,String>{
-    List<Holding> findByEmail(String email);
+    List<Holding> findByUser(User user);
+    Optional<Holding> findByUserAndName(User user, String name);
+    List<Holding> findByUserId(Long userId);
 }

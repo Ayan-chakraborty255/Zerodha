@@ -19,13 +19,22 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
             .csrf(csrf -> csrf.disable())
-            .cors(cors -> {}) // ✅ Enable CORS configuration from CorsConfig
+            .cors(cors -> {}) // ✅ Uses your CorsConfig rules
 
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/user/signup", "/api/user/login", "/api/user/verify", "/api/user/me")
-                .permitAll()
+                // ✅ Public routes
+                .requestMatchers(
+                        "/api/user/signup",
+                        "/api/user/login",
+                        "/api/user/verify",
+                        "/api/user/me"
+                ).permitAll()
+
+                // ✅ Everything else requires authentication
                 .anyRequest().authenticated()
             )
+
+            // ✅ JWT Filter to validate cookie tokens
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();

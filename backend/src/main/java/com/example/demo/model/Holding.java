@@ -1,22 +1,29 @@
 package com.example.demo.model;
 
-import org.springframework.data.annotation.Id;
-import org.springframework.data.mongodb.core.mapping.Document;
-
+import jakarta.persistence.*;
 import lombok.Data;
+import lombok.NoArgsConstructor;
+import lombok.AllArgsConstructor;
 
 @Data
-@Document(collection = "holding")
+@NoArgsConstructor
+@AllArgsConstructor
+@Entity
+@Table(name = "holdings")
 public class Holding {
-	@Id
-	private String id;
-	private String name;
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    private String name;
     private Integer qty;
     private Double avg;
     private Double price;
     private String net;
     private String day;
-    private String email;
-	
-	
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id", nullable = false)
+    private User user;
 }

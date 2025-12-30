@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<session version="1.0">
+<refactoring comment="Rename resource &apos;backend/src/main/resources/keystore.p12.p12&apos; to &apos;keystore.p12&apos;" description="Rename resource &apos;keystore.p12.p12&apos;" flags="7" id="org.eclipse.ltk.core.refactoring.rename.resource" input="src/main/resources/keystore.p12.p12" name="keystore.p12" stamp="1762727580591" updateReferences="true"/>
+</session>

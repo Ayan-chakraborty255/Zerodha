@@ -1,5 +1,8 @@
 package com.example.demo.controller;
- 
+
+import java.util.Map;
+import java.util.Optional;
+
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.bcrypt.BCrypt;
@@ -22,171 +25,199 @@ import lombok.RequiredArgsConstructor;
 @RequestMapping("/api/user")
 public class UserController {
 
-    private final OtpService otpService;
     private final UserRepository repo;
     private final JwtService jwtService;
+    private final OtpService otpService;
 
-    // ---------------------- SIGNUP ----------------------
+    // SIGNUP
     @PostMapping("/signup")
-    public ResponseEntity<SignupResponse> sendSignUpOTP(@RequestBody SignupRequest request) {
+    public ResponseEntity<?> signup(@RequestBody SignupRequest req) {
 
-        String email = request.email().toLowerCase();
-        String username = request.username();
-        String rawPassword = request.password();
+        String email = req.email().toLowerCase();
 
-        User user = repo.findByEmail(email);
+        // find user using Optional
+        Optional<User> userOpt = repo.findByEmail(email);
 
-        // Create new user if not exists
-        if (user == null) {
+        User user;
+
+        // if user not present make a new one
+        if (userOpt.isEmpty()) {
             user = new User();
             user.setEmail(email);
-            user.setUsername(username);
-            user.setPassword(BCrypt.hashpw(rawPassword, BCrypt.gensalt()));
-
+            user.setUsername(req.username());
+            user.setPassword(BCrypt.hashpw(req.password(), BCrypt.gensalt()));
             user.setAccountVerified(false);
             user.setSignupOtpAttempts(0);
-            repo.save(user);
+        } else {
+            user = userOpt.get();
         }
 
-        // If account is already verified, stop signup
+        // already verified
         if (user.isAccountVerified()) {
             return ResponseEntity.status(409)
-                    .body(new SignupResponse(email, null, "User already registered. Please login."));
+                    .body(Map.of("message", "User already registered. Please login."));
         }
 
         long now = System.currentTimeMillis();
 
-        // Block if user reached request limit
+        // blocked user check
         if (user.getSignupOtpBlockedUntil() != null && now < user.getSignupOtpBlockedUntil()) {
             long wait = (user.getSignupOtpBlockedUntil() - now) / 1000;
             return ResponseEntity.status(429)
-                    .body(new SignupResponse(email, null, "Try after " + wait + " seconds."));
+                    .body(Map.of("message", "Try after " + wait + " seconds"));
         }
 
+        // too many OTP attempts
         if (user.getSignupOtpAttempts() >= 3) {
-            user.setSignupOtpBlockedUntil(now + (30 * 60 * 1000)); // block 30 mins
+            user.setSignupOtpBlockedUntil(now + 30 * 60 * 1000);
             repo.save(user);
             return ResponseEntity.status(429)
-                    .body(new SignupResponse(email, null, "Too many attempts. Try after 30 minutes."));
+                    .body(Map.of("message", "Too many attempts. Try after 30 minutes"));
         }
 
-        // ✅ Generate OTP
+        // generating otp
         int otp = 100000 + new java.util.Random().nextInt(900000);
         user.setSignupOtp(otp);
         user.setSignupOtpAttempts(user.getSignupOtpAttempts() + 1);
 
-        // ✅ Create session
+        // session id for otp
         String sessionId = java.util.UUID.randomUUID().toString();
         user.setSignupSessionId(sessionId);
+
         repo.save(user);
 
+        // sending email
         otpService.sendOtpEmail(email, String.valueOf(otp));
 
-        return ResponseEntity.ok(new SignupResponse(email, sessionId, "OTP sent"));
+        return ResponseEntity.ok(Map.of(
+                "email", email,
+                "sessionId", sessionId,
+                "message", "OTP sent"));
     }
 
-
-    // ---------------------- VERIFY OTP ----------------------
+    // VERIFY OTP
     @PostMapping("/verify")
-    public ResponseEntity<String> verifySignupOtp(@RequestBody VerifyRequest req) {
+    public ResponseEntity<?> verify(@RequestBody VerifyRequest req) {
 
-        String email = req.email().toLowerCase();
-        String sessionId = req.sessionId();
-        int otp = req.otp();
+        Optional<User> userOpt = repo.findByEmail(req.email().toLowerCase());
 
-        User user = repo.findByEmail(email);
-        if (user == null) return ResponseEntity.status(404).body("User not found");
+        if (userOpt.isEmpty()) {
+			return ResponseEntity.status(404).body("User not found");
+		}
 
-        if (user.getSignupSessionId() == null || !user.getSignupSessionId().equals(sessionId))
-            return ResponseEntity.status(400).body("Invalid session. Request OTP again.");
+        User user = userOpt.get();
 
-        if (user.getSignupOtp() != otp)
-            return ResponseEntity.status(400).body("Incorrect OTP");
+        // checking session
+        if (user.getSignupSessionId() == null || !user.getSignupSessionId().equals(req.sessionId())) {
+			return ResponseEntity.status(400).body("Invalid session");
+		}
 
-        // ✅ Mark verified
+        // checking OTP
+        if (user.getSignupOtp() != req.otp()) {
+			return ResponseEntity.status(400).body("Incorrect OTP");
+		}
+
+        // marking verified
         user.setAccountVerified(true);
         user.setSignupOtp(0);
         user.setSignupOtpAttempts(0);
         user.setSignupSessionId(null);
         user.setSignupOtpBlockedUntil(null);
+
         repo.save(user);
 
-        return ResponseEntity.ok("Signup successful! You can now login.");
+        return ResponseEntity.ok("Signup successful!");
     }
 
-    public record VerifyRequest(String email, String sessionId, int otp) {}
-    // ---------------------- LOGIN ----------------------
+    // LOGIN
     @PostMapping("/login")
-    public ResponseEntity<LoginResponse> login(@RequestBody LoginRequest request) {
+    public ResponseEntity<?> login(@RequestBody LoginRequest req) {
 
-        User user = repo.findByEmail(request.email());
-        if (user == null) return ResponseEntity.status(404).body(new LoginResponse(null, "User not found"));
+        Optional<User> userOpt = repo.findByEmail(req.email().toLowerCase());
 
-        if (!user.isAccountVerified())
-            return ResponseEntity.status(403).body(new LoginResponse(null, "Account not verified"));
+        if (userOpt.isEmpty()) {
+			return ResponseEntity.status(404).body(Map.of("message", "User not found"));
+		}
 
-        if (!BCrypt.checkpw(request.password(), user.getPassword()))
-            return ResponseEntity.status(401).body(new LoginResponse(null, "Incorrect password"));
+        User user = userOpt.get();
 
-        // ✅ Generate JWT token
+        if (!user.isAccountVerified()) {
+			return ResponseEntity.status(403).body(Map.of("message", "Account not verified"));
+		}
+
+        if (!BCrypt.checkpw(req.password(), user.getPassword())) {
+			return ResponseEntity.status(401).body(Map.of("message", "Incorrect password"));
+		}
+
+        // creating token
         String token = jwtService.generateToken(user.getEmail());
 
-        // ✅ Store token in secure HTTP-only cookie
+        // storing in cookie
         ResponseCookie cookie = ResponseCookie.from("authToken", token)
                 .httpOnly(true)
-                .secure(false) 
-                .path("/")    // ✅ Allow all paths
-                .sameSite("Lax") // ✅ Allow sending cookie across ports
+                .secure(false)
+                .path("/")
+                .sameSite("Lax")
                 .build();
 
-
         return ResponseEntity.ok()
-                .header(org.springframework.http.HttpHeaders.SET_COOKIE, cookie.toString())
-                .body(new LoginResponse(null, "Login success"));
+                .header("Set-Cookie", cookie.toString())
+                .body(Map.of("message", "Login success"));
     }
+
+ // CURRENT USER
     @GetMapping("/me")
-    public ResponseEntity<?> getCurrentUser(@CookieValue(name = "authToken", required = false) String token) {
+    public ResponseEntity<?> me(@CookieValue(name = "authToken", required = false) String token) {
+
         if (token == null) {
-            return ResponseEntity.status(401).body("Not logged in");
-        }
+			return ResponseEntity.status(401).body("Not logged in");
+		}
 
         try {
             String email = jwtService.extractEmail(token);
-            return ResponseEntity.ok(email);
+
+            Optional<User> userOpt = repo.findByEmail(email);
+
+            if (userOpt.isEmpty()) {
+				return ResponseEntity.status(404).body("User not found");
+			}
+
+            User user = userOpt.get();
+
+            // return id as well so frontend can attach userId to orders
+            return ResponseEntity.ok(Map.of(
+            	    "id", user.getId(),
+            	    "email", user.getEmail(),
+            	    "username", user.getUsername(),
+            	    "funds", user.getFunds(),
+            	    "accountVerified", user.isAccountVerified()
+            	));
 
         } catch (Exception e) {
-            return ResponseEntity.status(401).body("Invalid or expired token");
+            return ResponseEntity.status(401).body("Invalid token");
         }
-        
-        
-    } 
+    }
+
+
+    // LOGOUT
     @PostMapping("/logout")
     public ResponseEntity<?> logout() {
+
         ResponseCookie cookie = ResponseCookie.from("authToken", "")
                 .httpOnly(true)
                 .secure(false)
                 .path("/")
-                .maxAge(0)  // ✅ delete cookie
-                .sameSite("Strict")
+                .maxAge(0)
+                .sameSite("Lax")
                 .build();
 
         return ResponseEntity.ok()
-                .header(org.springframework.http.HttpHeaders.SET_COOKIE, cookie.toString())
+                .header("Set-Cookie", cookie.toString())
                 .body("Logged out");
     }
 
-
-
-   
-
-
-
-
-
-    // ---------------------- DTOs --------------------------------
+    // simple DTOs
     public record SignupRequest(String email, String username, String password) {}
-    public record SignupResponse(String email, String sessionId, String message) {}
-
+    public record VerifyRequest(String email, String sessionId, int otp) {}
     public record LoginRequest(String email, String password) {}
-    public record LoginResponse(String token, String message) {}
 }

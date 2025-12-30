@@ -2,6 +2,7 @@ package com.example.demo.config;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -36,44 +37,48 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
         String token = null;
 
-        // ✅ Get JWT Token from Cookie
+        // taking the token from the cookie
         if (request.getCookies() != null) {
-            for (Cookie cookie : request.getCookies()) {
-                if (cookie.getName().equals("authToken")) {
-                    token = cookie.getValue();
+            for (Cookie c : request.getCookies()) {
+                if (c.getName().equals("authToken")) {
+                    token = c.getValue();
+                    break;
                 }
             }
         }
 
-        // If no token → Continue without authentication (some routes are public)
         if (token != null) {
             try {
-                // ✅ Extract Email from Token using JwtService
+                // get email from the JWT
                 String email = jwtService.extractEmail(token);
 
+                // only set auth if it is not already set
                 if (email != null && SecurityContextHolder.getContext().getAuthentication() == null) {
 
-                    // ✅ Find user in DB
-                    User user = userRepository.findByEmail(email);
+                    Optional<User> userOpt = userRepository.findByEmail(email);
 
-                    if (user != null) {
-                        // ✅ Create manually authenticated session
-                        UsernamePasswordAuthenticationToken authToken =
+                    // if user exists in DB
+                    if (userOpt.isPresent()) {
+                        User user = userOpt.get();
+
+                        // creating an authentication object
+                        UsernamePasswordAuthenticationToken auth =
                                 new UsernamePasswordAuthenticationToken(
                                         user,
                                         null,
-                                        List.of() // no roles needed
+                                        List.of()   // no roles used here
                                 );
 
-                        SecurityContextHolder.getContext().setAuthentication(authToken);
+                        // setting the user as logged-in for this request
+                        SecurityContextHolder.getContext().setAuthentication(auth);
                     }
                 }
-
-            } catch (Exception ignored) {
-                // Token invalid/expired → Do nothing (user stays unauthenticated)
+            } catch (Exception e) {
+                // if token is wrong we simply don't log the user in
             }
         }
 
+        // continue the rest of the request
         filterChain.doFilter(request, response);
     }
 }

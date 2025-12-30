@@ -19,9 +19,9 @@ public class CorsConfig {
                                 "http://localhost:8081",
                                 "http://localhost:8082"
                         )
-                        .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS") // ✅ FIXED
+                        .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS") 
                         .allowedHeaders("*")
-                        .allowCredentials(true); // ✅ REQUIRED for cookies
+                        .allowCredentials(true);
             }
         };
     }

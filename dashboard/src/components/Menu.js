@@ -132,8 +132,6 @@ const Menu = () => {
         {isProfileDropdownOpen && (
           <div className="profile-dropdown">
             <ul>
-              <li>Profile</li>
-              <li>History</li>
               <li onClick={logout}>Logout</li>
             </ul>
           </div>
